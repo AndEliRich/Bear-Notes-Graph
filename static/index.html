@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bear Notes Graph</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --text-primary: #eaeaea;
+            --text-secondary: #a0a0a0;
+            --accent: #e94560;
+            --border: #2a2a4a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 300px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.4rem;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar-header p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .controls {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .toggle-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .toggle-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .toggle-btn:hover:not(.active) {
+            background: var(--bg-primary);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Tags List */
+        .tags-section {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tags-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tags-header h2 {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .clear-filters {
+            font-size: 0.75rem;
+            color: var(--accent);
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .clear-filters:hover {
+            background: rgba(233, 69, 96, 0.1);
+        }
+
+        .tags-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .tag-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 4px;
+            transition: background 0.2s;
+        }
+
+        .tag-item:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .tag-item.selected {
+            background: var(--bg-tertiary);
+            border-left: 3px solid var(--accent);
+        }
+
+        .tag-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+
+        .tag-name {
+            flex: 1;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tag-count {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            background: var(--bg-primary);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        /* Sort Controls */
+        .sort-controls {
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 8px;
+        }
+
+        .sort-btn {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .sort-btn.active {
+            color: var(--text-primary);
+            border-color: var(--accent);
+        }
+
+        .sort-btn:hover {
+            color: var(--text-primary);
+        }
+
+        /* Graph Area */
+        .graph-container {
+            flex: 1;
+            position: relative;
+            background: var(--bg-primary);
+        }
+
+        #graph {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            max-width: 300px;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+
+        .tooltip-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+            font-size: 0.95rem;
+        }
+
+        .tooltip-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .tooltip-tag {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: var(--bg-tertiary);
+        }
+
+        .tooltip-type {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* Legend */
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .legend-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 4px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+
+        .legend-node {
+            width: 12px;
+            height: 12px;
+            margin-right: 10px;
+            border-radius: 50%;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+
+        /* Loading */
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        /* Node Styles */
+        .node-note {
+            cursor: pointer;
+        }
+
+        .node-tag {
+            cursor: pointer;
+        }
+
+        .link {
+            stroke-opacity: 0.6;
+        }
+
+        .link-tag {
+            stroke: #4a9eff;
+        }
+
+        .link-backlink {
+            stroke: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h1>Bear Notes Graph</h1>
+                <p>Visualize your notes and their connections</p>
+            </div>
+
+            <div class="controls">
+                <div class="control-group">
+                    <label>Show Connections</label>
+                    <div class="toggle-group">
+                        <button class="toggle-btn active" id="toggle-tags">Tags</button>
+                        <button class="toggle-btn active" id="toggle-backlinks">Backlinks</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Search Notes</label>
+                    <input type="text" class="search-input" id="search-input" placeholder="Search by title...">
+                </div>
+            </div>
+
+            <div class="sort-controls">
+                <span style="font-size: 0.75rem; color: var(--text-secondary); margin-right: 8px;">Sort:</span>
+                <button class="sort-btn active" data-sort="count">Count</button>
+                <button class="sort-btn" data-sort="alpha">A-Z</button>
+                <button class="sort-btn" data-sort="alpha-desc">Z-A</button>
+            </div>
+
+            <div class="tags-section">
+                <div class="tags-header">
+                    <h2>Tags</h2>
+                    <button class="clear-filters" id="clear-filters">Clear All</button>
+                </div>
+                <div class="tags-list" id="tags-list">
+                    <!-- Tags will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="graph-container">
+            <svg id="graph"></svg>
+
+            <div class="stats-bar" id="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-notes">0</div>
+                    <div class="stat-label">Notes</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-tags">0</div>
+                    <div class="stat-label">Tags</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-connections">0</div>
+                    <div class="stat-label">Connections</div>
+                </div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-title">Legend</div>
+                <div class="legend-item">
+                    <div class="legend-node" style="background: #6366f1;"></div>
+                    <span>Note</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-node" style="background: #f59e0b;"></div>
+                    <span>Tag</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #4a9eff;"></div>
+                    <span>Tag Link</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ff6b6b;"></div>
+                    <span>Backlink</span>
+                </div>
+            </div>
+
+            <div class="tooltip" id="tooltip">
+                <div class="tooltip-title"></div>
+                <div class="tooltip-type"></div>
+                <div class="tooltip-tags"></div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="loading-spinner"></div>
+                <div>Loading your notes...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Colorful palette for tags
+        const COLORS = [
+            '#f43f5e', '#ec4899', '#d946ef', '#a855f7', '#8b5cf6',
+            '#6366f1', '#3b82f6', '#0ea5e9', '#06b6d4', '#14b8a6',
+            '#10b981', '#22c55e', '#84cc16', '#eab308', '#f59e0b',
+            '#f97316', '#ef4444', '#78716c', '#64748b', '#6b7280'
+        ];
+
+        const NOTE_COLOR = '#6366f1';
+        const TAG_COLOR = '#f59e0b';
+
+        class BearGraphViewer {
+            constructor() {
+                this.nodes = [];
+                this.edges = [];
+                this.tags = [];
+                this.selectedTags = new Set();
+                this.showTags = true;
+                this.showBacklinks = true;
+                this.simulation = null;
+                this.svg = null;
+                this.g = null;
+                this.tagColorMap = new Map();
+                this.sortMode = 'count';
+
+                this.init();
+            }
+
+            async init() {
+                this.setupSVG();
+                this.setupEventListeners();
+                await this.loadData();
+                this.hideLoading();
+            }
+
+            setupSVG() {
+                const container = document.querySelector('.graph-container');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                this.svg = d3.select('#graph')
+                    .attr('width', width)
+                    .attr('height', height);
+
+                // Add zoom behavior
+                const zoom = d3.zoom()
+                    .scaleExtent([0.1, 4])
+                    .on('zoom', (event) => {
+                        this.g.attr('transform', event.transform);
+                    });
+
+                this.svg.call(zoom);
+
+                // Create main group for graph elements
+                this.g = this.svg.append('g');
+
+                // Handle window resize
+                window.addEventListener('resize', () => {
+                    const newWidth = container.clientWidth;
+                    const newHeight = container.clientHeight;
+                    this.svg.attr('width', newWidth).attr('height', newHeight);
+                    if (this.simulation) {
+                        this.simulation.force('center', d3.forceCenter(newWidth / 2, newHeight / 2));
+                        this.simulation.alpha(0.3).restart();
+                    }
+                });
+            }
+
+            setupEventListeners() {
+                // Toggle buttons
+                document.getElementById('toggle-tags').addEventListener('click', (e) => {
+                    this.showTags = !this.showTags;
+                    e.target.classList.toggle('active', this.showTags);
+                    this.updateGraph();
+                });
+
+                document.getElementById('toggle-backlinks').addEventListener('click', (e) => {
+                    this.showBacklinks = !this.showBacklinks;
+                    e.target.classList.toggle('active', this.showBacklinks);
+                    this.updateGraph();
+                });
+
+                // Search input
+                document.getElementById('search-input').addEventListener('input', (e) => {
+                    this.highlightSearch(e.target.value);
+                });
+
+                // Clear filters
+                document.getElementById('clear-filters').addEventListener('click', () => {
+                    this.selectedTags.clear();
+                    this.updateTagsList();
+                    this.updateGraph();
+                });
+
+                // Sort buttons
+                document.querySelectorAll('.sort-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.sortMode = e.target.dataset.sort;
+                        this.updateTagsList();
+                    });
+                });
+            }
+
+            async loadData() {
+                try {
+                    // Load tags
+                    const tagsResponse = await fetch('/api/tags');
+                    const tagsData = await tagsResponse.json();
+                    this.tags = tagsData.tags;
+
+                    // Assign colors to tags
+                    this.tags.forEach((tag, i) => {
+                        this.tagColorMap.set(tag.tag, COLORS[i % COLORS.length]);
+                    });
+
+                    // Load graph data
+                    await this.updateGraph();
+
+                    // Populate tags list
+                    this.updateTagsList();
+
+                } catch (error) {
+                    console.error('Error loading data:', error);
+                    this.showError('Failed to load notes data');
+                }
+            }
+
+            async updateGraph() {
+                const params = new URLSearchParams({
+                    tags: this.showTags,
+                    backlinks: this.showBacklinks
+                });
+
+                if (this.selectedTags.size > 0) {
+                    this.selectedTags.forEach(tag => params.append('filter', tag));
+                }
+
+                try {
+                    const response = await fetch(`/api/graph?${params}`);
+                    const data = await response.json();
+                    this.nodes = data.nodes;
+                    this.edges = data.edges;
+                    this.renderGraph();
+                    this.updateStats();
+                } catch (error) {
+                    console.error('Error updating graph:', error);
+                }
+            }
+
+            renderGraph() {
+                // Clear existing graph
+                this.g.selectAll('*').remove();
+
+                if (this.nodes.length === 0) {
+                    return;
+                }
+
+                const container = document.querySelector('.graph-container');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                // Create force simulation
+                this.simulation = d3.forceSimulation(this.nodes)
+                    .force('link', d3.forceLink(this.edges)
+                        .id(d => d.id)
+                        .distance(d => d.edge_type === 'backlink' ? 100 : 80))
+                    .force('charge', d3.forceManyBody()
+                        .strength(d => d.node_type === 'tag' ? -300 : -150))
+                    .force('center', d3.forceCenter(width / 2, height / 2))
+                    .force('collision', d3.forceCollide().radius(d => this.getNodeRadius(d) + 5));
+
+                // Create links
+                const link = this.g.append('g')
+                    .attr('class', 'links')
+                    .selectAll('line')
+                    .data(this.edges)
+                    .enter()
+                    .append('line')
+                    .attr('class', d => `link link-${d.edge_type}`)
+                    .attr('stroke-width', d => d.edge_type === 'backlink' ? 2 : 1);
+
+                // Create nodes
+                const node = this.g.append('g')
+                    .attr('class', 'nodes')
+                    .selectAll('g')
+                    .data(this.nodes)
+                    .enter()
+                    .append('g')
+                    .attr('class', d => `node node-${d.node_type}`)
+                    .call(d3.drag()
+                        .on('start', (event, d) => this.dragStarted(event, d))
+                        .on('drag', (event, d) => this.dragged(event, d))
+                        .on('end', (event, d) => this.dragEnded(event, d)));
+
+                // Add circles to nodes
+                node.append('circle')
+                    .attr('r', d => this.getNodeRadius(d))
+                    .attr('fill', d => this.getNodeColor(d))
+                    .attr('stroke', '#fff')
+                    .attr('stroke-width', 1.5);
+
+                // Add labels to nodes
+                node.append('text')
+                    .attr('dx', d => this.getNodeRadius(d) + 5)
+                    .attr('dy', 4)
+                    .attr('font-size', d => d.node_type === 'tag' ? '11px' : '10px')
+                    .attr('fill', '#eaeaea')
+                    .text(d => this.truncateText(d.title, 25));
+
+                // Add hover effects
+                node.on('mouseover', (event, d) => this.showTooltip(event, d))
+                    .on('mouseout', () => this.hideTooltip())
+                    .on('click', (event, d) => this.handleNodeClick(event, d));
+
+                // Update positions on tick
+                this.simulation.on('tick', () => {
+                    link
+                        .attr('x1', d => d.source.x)
+                        .attr('y1', d => d.source.y)
+                        .attr('x2', d => d.target.x)
+                        .attr('y2', d => d.target.y);
+
+                    node.attr('transform', d => `translate(${d.x}, ${d.y})`);
+                });
+            }
+
+            getNodeRadius(d) {
+                if (d.node_type === 'tag') {
+                    return Math.min(8 + d.note_count * 2, 25);
+                }
+                return 8;
+            }
+
+            getNodeColor(d) {
+                if (d.node_type === 'tag') {
+                    const tagName = d.title.startsWith('#') ? d.title.slice(1) : d.title;
+                    return this.tagColorMap.get(tagName) || TAG_COLOR;
+                }
+
+                // For notes, use color of first tag if available
+                if (d.tags && d.tags.length > 0) {
+                    return this.tagColorMap.get(d.tags[0]) || NOTE_COLOR;
+                }
+
+                return NOTE_COLOR;
+            }
+
+            truncateText(text, maxLength) {
+                return text.length > maxLength ? text.slice(0, maxLength) + '...' : text;
+            }
+
+            showTooltip(event, d) {
+                const tooltip = document.getElementById('tooltip');
+                const [x, y] = d3.pointer(event, document.body);
+
+                tooltip.querySelector('.tooltip-title').textContent = d.title;
+                tooltip.querySelector('.tooltip-type').textContent =
+                    d.node_type === 'tag' ? `${d.note_count} notes` : 'Note';
+
+                const tagsContainer = tooltip.querySelector('.tooltip-tags');
+                tagsContainer.innerHTML = '';
+
+                if (d.node_type === 'note' && d.tags) {
+                    d.tags.forEach(tag => {
+                        const tagEl = document.createElement('span');
+                        tagEl.className = 'tooltip-tag';
+                        tagEl.textContent = `#${tag}`;
+                        tagEl.style.borderLeft = `3px solid ${this.tagColorMap.get(tag) || TAG_COLOR}`;
+                        tagsContainer.appendChild(tagEl);
+                    });
+                }
+
+                tooltip.style.left = `${x + 15}px`;
+                tooltip.style.top = `${y + 15}px`;
+                tooltip.classList.add('visible');
+            }
+
+            hideTooltip() {
+                document.getElementById('tooltip').classList.remove('visible');
+            }
+
+            handleNodeClick(event, d) {
+                if (d.node_type === 'tag') {
+                    const tagName = d.title.startsWith('#') ? d.title.slice(1) : d.title;
+                    if (this.selectedTags.has(tagName)) {
+                        this.selectedTags.delete(tagName);
+                    } else {
+                        this.selectedTags.add(tagName);
+                    }
+                    this.updateTagsList();
+                    this.updateGraph();
+                } else {
+                    // Open note in Bear
+                    const bearUrl = `bear://x-callback-url/open-note?id=${d.id}`;
+                    window.open(bearUrl, '_blank');
+                }
+            }
+
+            dragStarted(event, d) {
+                if (!event.active) this.simulation.alphaTarget(0.3).restart();
+                d.fx = d.x;
+                d.fy = d.y;
+            }
+
+            dragged(event, d) {
+                d.fx = event.x;
+                d.fy = event.y;
+            }
+
+            dragEnded(event, d) {
+                if (!event.active) this.simulation.alphaTarget(0);
+                d.fx = null;
+                d.fy = null;
+            }
+
+            updateTagsList() {
+                const container = document.getElementById('tags-list');
+                container.innerHTML = '';
+
+                // Sort tags based on current mode
+                let sortedTags = [...this.tags];
+                switch (this.sortMode) {
+                    case 'count':
+                        sortedTags.sort((a, b) => b.count - a.count);
+                        break;
+                    case 'alpha':
+                        sortedTags.sort((a, b) => a.tag.localeCompare(b.tag));
+                        break;
+                    case 'alpha-desc':
+                        sortedTags.sort((a, b) => b.tag.localeCompare(a.tag));
+                        break;
+                }
+
+                sortedTags.forEach(tag => {
+                    const item = document.createElement('div');
+                    item.className = 'tag-item' + (this.selectedTags.has(tag.tag) ? ' selected' : '');
+
+                    const color = this.tagColorMap.get(tag.tag) || TAG_COLOR;
+
+                    item.innerHTML = `
+                        <div class="tag-color" style="background: ${color}"></div>
+                        <span class="tag-name">#${tag.tag}</span>
+                        <span class="tag-count">${tag.count}</span>
+                    `;
+
+                    item.addEventListener('click', () => {
+                        if (this.selectedTags.has(tag.tag)) {
+                            this.selectedTags.delete(tag.tag);
+                        } else {
+                            this.selectedTags.add(tag.tag);
+                        }
+                        this.updateTagsList();
+                        this.updateGraph();
+                    });
+
+                    container.appendChild(item);
+                });
+            }
+
+            highlightSearch(query) {
+                if (!query) {
+                    this.g.selectAll('.node').style('opacity', 1);
+                    this.g.selectAll('.link').style('opacity', 0.6);
+                    return;
+                }
+
+                const lowerQuery = query.toLowerCase();
+
+                this.g.selectAll('.node').style('opacity', d => {
+                    return d.title.toLowerCase().includes(lowerQuery) ? 1 : 0.2;
+                });
+
+                // Dim all links when searching
+                this.g.selectAll('.link').style('opacity', 0.1);
+            }
+
+            updateStats() {
+                const noteCount = this.nodes.filter(n => n.node_type === 'note').length;
+                const tagCount = this.nodes.filter(n => n.node_type === 'tag').length;
+                const connectionCount = this.edges.length;
+
+                document.getElementById('stat-notes').textContent = noteCount;
+                document.getElementById('stat-tags').textContent = tagCount;
+                document.getElementById('stat-connections').textContent = connectionCount;
+            }
+
+            hideLoading() {
+                document.getElementById('loading').style.display = 'none';
+            }
+
+            showError(message) {
+                const loading = document.getElementById('loading');
+                loading.innerHTML = `<div style="color: #e94560;">${message}</div>`;
+            }
+        }
+
+        // Initialize the viewer
+        document.addEventListener('DOMContentLoaded', () => {
+            new BearGraphViewer();
+        });
+    </script>
+</body>
+</html>
